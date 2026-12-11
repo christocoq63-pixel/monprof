@@ -4,6 +4,7 @@
 // Retourne : flux audio MP3 (Content-Type: audio/mpeg) ou JSON erreur.
 //
 // La clé ElevenLabs reste côté serveur — jamais exposée au client.
+// Appel réservé aux utilisateurs connectés (jeton Supabase dans Authorization).
 //
 // ─── Déploiement ─────────────────────────────────────────────────────────────
 // 1. Place ce fichier dans ton projet Vercel sous `/api/tts.js`
@@ -24,6 +25,8 @@
 // Une phrase de prof moyenne = ~150 caractères = ~0,05 €
 // Le cache côté client (dans l'app) évite les rappels pour les phrases répétées.
  
+import { requireUser } from './_lib/auth.js';
+
 export const config = { runtime: 'edge' };
  
 export default async function handler(req) {
@@ -42,6 +45,10 @@ export default async function handler(req) {
     );
   }
  
+  // Seuls les utilisateurs connectés peuvent consommer les crédits ElevenLabs.
+  const { response } = await requireUser(req);
+  if (response) return response;
+
   let body;
   try {
     body = await req.json();

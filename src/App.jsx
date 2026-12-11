@@ -63,6 +63,20 @@ const supabase = (SUPABASE_URL && SUPABASE_KEY)
   ? createClient(SUPABASE_URL, SUPABASE_KEY)
   : null;
 
+// En-têtes pour les appels à nos fonctions /api : le serveur exige le jeton
+// de session Supabase pour éviter qu'un tiers consomme les crédits IA/voix.
+async function apiHeaders() {
+  const headers = { 'Content-Type': 'application/json' };
+  if (supabase) {
+    try {
+      const { data } = await supabase.auth.getSession();
+      const token = data?.session?.access_token;
+      if (token) headers.Authorization = `Bearer ${token}`;
+    } catch { /* pas de session : le serveur répondra 401 */ }
+  }
+  return headers;
+}
+
 // ─── LANGUAGES & AVATARS ──────────────────────────────────────────────────────
 
 const LANGUAGES = {
@@ -1813,7 +1827,7 @@ async function fetchElevenLabsAudio(text, voiceId, languageCode = 'fr') {
   }
   const res = await fetch('/api/tts', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: await apiHeaders(),
     body: JSON.stringify({
       text: trimmed,
       voice_id: voiceId,
@@ -3872,7 +3886,7 @@ async function chatWithFallback({ system, messages, maxTokens = 500, cache = fal
     try {
       const response = await fetch('/api/chat', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await apiHeaders(),
         body: JSON.stringify({ model, max_tokens: maxTokens, system: sys, messages }),
       });
       if (response.ok) {
@@ -3976,7 +3990,7 @@ async function explainWord(word, context, lang, { onPartial } = {}) {
   try {
     const response = await fetch('/api/chat', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: await apiHeaders(),
       body: JSON.stringify(payload),
     });
     if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`);
@@ -6616,7 +6630,7 @@ Respond ONLY with JSON, no code fences. Emit fields IN THIS ORDER — title firs
     try {
       const response = await fetch('/api/chat', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await apiHeaders(),
         body: JSON.stringify({
           model, max_tokens: 800, system: cachedSystem,
           messages: [{ role: 'user', content: `Give me a new passage about "${topic.label}".` }],
